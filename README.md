@@ -2,7 +2,7 @@
 
 从开始菜单、Dock 或 Finder 启动 ChatGPT / Codex 桌面端时，让支持环境代理的版本自动读取本机代理。适用于浏览器可用，但桌面端打开云端对话时卡住、提示 `Codex app-server is not available` 或反复出现 `open_timeout` 的情况。
 
-**[Agent 一键安装](#agent-install)** · [下载 ZIP](https://github.com/Liruinian/chatgpt-proxy-sync/archive/refs/heads/main.zip) · [Windows](#在-windows-上使用) · [macOS](#在-mac-上使用) · [检查连接](#检查连接)
+**[Agent 一键安装](#agent-install)** · [下载 ZIP](https://github.com/Liruinian/chatgpt-proxy-sync/archive/refs/heads/main.zip) · [Windows](#在-windows-上使用) · [macOS](#在-mac-上使用) · [检查连接](#检查连接) · [MIT 许可证](LICENSE)
 
 > 这是一个非官方工具。它会影响当前用户此后启动、且读取代理环境变量的其他应用及其子进程。只在信任本机代理并了解影响时安装。若已有其他代理同步服务，请先用原工具停用它，避免两个服务争用同一组变量。
 
