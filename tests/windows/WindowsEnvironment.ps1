@@ -1,7 +1,7 @@
 ﻿# Use a disposable ownership directory and in-memory doubles for every OS operation.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\windows\ProxyEnvironment.ps1')
+. (Join-Path $PSScriptRoot '..\..\windows\src\ProxyEnvironment.ps1')
 
 $CpsHome = Join-Path ([IO.Path]::GetTempPath()) ('cps test ' + [guid]::NewGuid().ToString('N'))
 $proxy = [pscustomobject]@{

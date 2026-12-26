@@ -1,3 +1,3 @@
 #!/bin/bash
 cd "$(dirname "$0")" || exit 1
-exec /bin/bash ./proxy-sync.sh status
+exec /bin/bash ./src/proxy-sync.sh status

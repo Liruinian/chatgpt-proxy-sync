@@ -1,9 +1,10 @@
 ﻿# No live Run key, environment changes, real logs, or background process.
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\windows\ProxySync.ps1')
+. (Join-Path $PSScriptRoot '..\..\windows\src\ProxySync.ps1')
 $CpsHome = Join-Path ([IO.Path]::GetTempPath()) ("Cps test " + [guid]::NewGuid().ToString('N'))
 $CpsMarker = Join-Path $CpsHome '.managed'
-$CpsSignal += [guid]::NewGuid().ToString('N')
+$CpsSignal = 'ChatGPTProxySync.Test.' + [guid]::NewGuid().ToString('N')
+$CpsCommand = 'mock-watch'
 $test = @{Run=$null; Up=$false; Fail=$true; Env=@{}}
 function Get-CpsStartup { $test.Run }
 function Set-CpsStartup([bool] $Enable) { $test.Run = if ($Enable) { $CpsCommand } else { $null } }
@@ -36,7 +37,7 @@ if (-not (Test-CpsInstalled) -or $test.Run -cne $CpsCommand -or -not $test.Up -o
     throw 'Install or reinstall failed'
 }
 foreach ($file in $CpsFiles) {
-    $source = Join-Path $PSScriptRoot "..\windows\$file"
+    $source = Join-Path $PSScriptRoot "..\..\windows\src\$file"
     if ([IO.File]::ReadAllText((Join-Path $CpsHome $file)) -cne [IO.File]::ReadAllText($source)) {
         throw "Installed copy differs for $file"
     }
