@@ -3,18 +3,8 @@ param([ValidateSet('Install','Status','Uninstall','Watch')][string] $Action = 'S
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 2
-$CpsHome = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'ChatGPTProxySync'
-$CpsHostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-$CpsRunPath = 'Software\Microsoft\Windows\CurrentVersion\Run'
-$CpsEnvKey = 'HKEY_CURRENT_USER\Environment'
-$CpsRunName = 'ChatGPTProxySync'
 $CpsFiles = @('ProxySync.ps1','ProxySettings.ps1','ProxyEnvironment.ps1','ConnectionLog.ps1')
-$CpsMarker = Join-Path $CpsHome '.managed'
 $CpsIdentity = 'ChatGPTProxySync.Windows.v1'
-$CpsSignal = 'Local\ChatGPTProxySync.' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
-$CpsArgs = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' +
-    (Join-Path $CpsHome 'ProxySync.ps1') + '" -Action Watch'
-$CpsCommand = '"' + $CpsHostExe + '" ' + $CpsArgs
 . "$PSScriptRoot\ProxySettings.ps1"
 . "$PSScriptRoot\ProxyEnvironment.ps1"
 . "$PSScriptRoot\ConnectionLog.ps1"
@@ -194,6 +184,21 @@ function Invoke-CpsCommand {
 }
 
 if ($MyInvocation.InvocationName -ne '.') {
+    # Keep imports side-effect free so tests can supply an isolated home,
+    # startup command and process signal without Windows account access.
+    if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
+        throw '请在 Windows 中运行。'
+    }
+    $CpsHome = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'ChatGPTProxySync'
+    $CpsHostExe = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $CpsRunPath = 'Software\Microsoft\Windows\CurrentVersion\Run'
+    $CpsEnvKey = 'HKEY_CURRENT_USER\Environment'
+    $CpsRunName = 'ChatGPTProxySync'
+    $CpsMarker = Join-Path $CpsHome '.managed'
+    $CpsSignal = 'Local\ChatGPTProxySync.' + [Security.Principal.WindowsIdentity]::GetCurrent().User.Value
+    $CpsArgs = '-NoLogo -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy RemoteSigned -File "' +
+        (Join-Path $CpsHome 'ProxySync.ps1') + '" -Action Watch'
+    $CpsCommand = '"' + $CpsHostExe + '" ' + $CpsArgs
     try { Invoke-CpsCommand }
     catch { Write-Host "操作未完成。$($_.Exception.Message)" -ForegroundColor Red; exit 1 }
 }

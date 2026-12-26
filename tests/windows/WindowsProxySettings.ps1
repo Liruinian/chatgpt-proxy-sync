@@ -1,7 +1,7 @@
 ﻿# All inputs are synthetic. No Pester module or registry access is required.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\windows\ProxySettings.ps1')
+. (Join-Path $PSScriptRoot '..\..\windows\src\ProxySettings.ps1')
 
 $script:caseCount = 0
 function Assert-CpsProxyCase {

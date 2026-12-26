@@ -1,7 +1,7 @@
 ﻿# Isolated desktop event fixtures only. No user logs are read.
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
-. (Join-Path $PSScriptRoot '..\windows\ConnectionLog.ps1')
+. (Join-Path $PSScriptRoot '..\..\windows\src\ConnectionLog.ps1')
 
 $box = Join-Path ([IO.Path]::GetTempPath()) ('cps-log-' + [guid]::NewGuid().ToString('N'))
 $day = Join-Path $box '2026\12\26'

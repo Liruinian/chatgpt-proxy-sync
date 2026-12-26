@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../macos/src"
 
 fixture=$(mktemp -d "${TMPDIR:-/tmp}/proxy-sync.XXXXXXXX")
 trap 'rm -rf -- "$fixture"' EXIT

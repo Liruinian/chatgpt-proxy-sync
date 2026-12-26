@@ -2,7 +2,7 @@
 # Exercise the actual watcher with a harmless stand-in for the sync script.
 # No launchctl calls and no edits to the machine's network configuration.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../macos/src"
 if [[ $(uname -s) != Darwin || ! -x /usr/bin/xcode-select || ! -d "$(/usr/bin/xcode-select -p 2>/dev/null)" ]]; then
     echo 'Skipping native macOS watcher test (no macOS SDK).'
     exit 0

@@ -1,6 +1,6 @@
 #!/bin/bash
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../macos/src"
 event='info [AppServerConnection] app_server_connection.state_changed hostId=durable transport=websocket'
 stamp='2026-12-26T15:10:12.123Z'
 later='2026-12-26T15:11:12.123Z'

@@ -2,7 +2,7 @@
 # Run the real installer under an isolated HOME with fake launchd, network
 # and system configuration. Never change the test machine's login session.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../macos/src"
 umask 077
 repo=$PWD
 box=$(mktemp -d "${TMPDIR:-/tmp}/proxy-lifecycle.XXXXXXXX")
