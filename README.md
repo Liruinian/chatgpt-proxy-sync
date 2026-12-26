@@ -2,9 +2,38 @@
 
 从开始菜单、Dock 或 Finder 启动 ChatGPT / Codex 桌面端时，让支持环境代理的版本自动读取本机代理。适用于浏览器可用，但桌面端打开云端对话时卡住、提示 `Codex app-server is not available` 或反复出现 `open_timeout` 的情况。
 
-**[下载 ZIP](https://github.com/Liruinian/chatgpt-proxy-sync/archive/refs/heads/main.zip)** · [Windows](#在-windows-上使用) · [macOS](#在-mac-上使用) · [检查连接](#检查连接)
+**[Agent 一键安装](#agent-install)** · [下载 ZIP](https://github.com/Liruinian/chatgpt-proxy-sync/archive/refs/heads/main.zip) · [Windows](#在-windows-上使用) · [macOS](#在-mac-上使用) · [检查连接](#检查连接)
 
 > 这是一个非官方工具。它会影响当前用户此后启动、且读取代理环境变量的其他应用及其子进程。只在信任本机代理并了解影响时安装。若已有其他代理同步服务，请先用原工具停用它，避免两个服务争用同一组变量。
+
+<a name="agent-install"></a>
+
+## Agent 一键安装
+
+先在代理软件中开启「系统代理」，再复制下面整段，发给能在本机执行终端命令的 Agent。若仓库为私有，请确保本机 Git 有权访问，或让 Agent 在已解压的项目目录中运行。
+
+```text
+请用本机终端为当前用户安装 ChatGPT Proxy Sync，启用登录自动同步并检查结果。
+请保留当前 ChatGPT / Codex 会话，不要自动退出或重启客户端。
+
+如果当前目录已有该项目，请直接使用。否则请在新目录中克隆仓库。
+git clone https://github.com/Liruinian/chatgpt-proxy-sync.git
+
+进入项目根目录，先阅读 README 和安装脚本，只执行下方对应本机系统的两条命令。
+若无法获取项目或系统不受支持，请停止并说明原因。
+
+Windows（PowerShell）
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File .\windows\ProxySync.ps1 -Action Install
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -File .\windows\ProxySync.ps1 -Action Status
+
+macOS（当前用户的桌面会话）
+/bin/bash ./proxy-sync.sh install
+/bin/bash ./proxy-sync.sh status
+
+让脚本自动读取系统代理，不要写死端口、提权或覆盖已有的冲突设置。
+根据输出报告登录启动项、本机代理端口和代理环境是否就绪。若同步暂停，请说明原因和下一步。
+就绪后提醒我保存工作、完全退出并重开客户端，再试一次云端对话。重开前请将云端连接标为待验证。
+```
 
 ## 在 Windows 上使用
 
