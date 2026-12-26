@@ -1,14 +1,15 @@
 # Sourced by proxy-sync.sh. Compatible with the system Bash 3.2 on macOS.
 # Keep uppercase and lowercase records distinct on case-insensitive APFS.
 KEYS=(HTTP_PROXY http_proxy HTTPS_PROXY https_proxy NO_PROXY no_proxy NODE_USE_ENV_PROXY)
-BYPASS='localhost,127.0.0.1,::1,[::1],.local'
+BASE_BYPASS='localhost,127.0.0.1,::1,[::1],.local'
 
 read_proxy() {
-    local result
+    local result extra
     if ! result=$(scutil --proxy | LC_ALL=C awk -f "$ROOT/lib/proxy.awk"); then
         result=invalid
     fi
-    read -r mode http_url https_url <<< "$result"
+    read -r mode http_url https_url extra <<< "$result"
+    bypass_list="$BASE_BYPASS${extra:+,$extra}"
     case "$mode" in
         active) printf '本机代理  HTTP %s   HTTPS %s\n' "$http_url" "$https_url" ;;
         off) echo '系统 HTTP 和 HTTPS 代理已关闭。' ;;
@@ -83,7 +84,7 @@ clear_owned() {
 prepare_values() {
     local i key conflict=0
     external_bypass=0
-    desired=("$http_url" "$http_url" "$https_url" "$https_url" "$BYPASS" "$BYPASS" 1)
+    desired=("$http_url" "$http_url" "$https_url" "$https_url" "$bypass_list" "$bypass_list" 1)
     for i in "${!KEYS[@]}"; do
         key=${KEYS[i]}
         read_entry "$key" || return 1
