@@ -38,6 +38,7 @@ launchctl() {
             [[ $2 == "$DOMAIN" && $3 == "$PLIST" && -f "$3" && ! -e "$box/loaded" ]] || return 1
             [[ ! -f "$box/deny" ]] || return 1
             touch "$box/loaded" ;;
+        kickstart) [[ $2 == -k && $3 == "$SERVICE" && -f "$box/loaded" ]] && touch "$box/reloaded" ;;
         bootout) [[ $2 == "$SERVICE" ]] && rm "$box/loaded" ;;
         getenv) if [[ -f "$item" ]]; then cat "$item"; fi ;;
         setenv) printf '%s\n' "$3" > "$item" ;;
@@ -52,6 +53,12 @@ run() (
     # keeps its original APP_DIR and PLIST for independent postconditions.
     # shellcheck source=/dev/null
     source ./proxy-sync.sh
+    # Never start a persistent listener or use the real launchd in a fixture.
+    build_watcher() {
+        [[ -f "$box/compiler" ]] || return 1
+        printf '%s\n' '#!/bin/bash' 'printf "%s\n" "$1" > "$HOME/watched"' > "$APP_DIR/.lock/watch-proxy"
+        chmod +x "$APP_DIR/.lock/watch-proxy"
+    }
     main "$2"
 )
 
@@ -67,8 +74,14 @@ run "$repo" install
 [[ -f "$box/loaded" && -f "$PLIST" && ! -e "$APP_DIR/.lock" ]]
 grep -Fq 'home &amp; space/' "$PLIST"
 [[ $(launchctl getenv HTTPS_PROXY) == http://localhost:7897 ]]
+[[ ! -e "$WATCHER" ]]
+run "$APP_DIR" agent
+touch "$box/compiler"
 mkdir "$APP_DIR/.lock"   # A crash before the PID was written.
 run "$repo" install
+[[ -x "$WATCHER" && -f "$box/reloaded" ]]
+run "$APP_DIR" agent
+[[ $(<"$HOME/watched") == "$APP_DIR/proxy-sync.sh" ]]
 run "$repo" status
 run "$repo" probe
 port=9999
@@ -76,7 +89,7 @@ port=9999
 printf '%s\n' http://localhost:8888 > "$APP_DIR/owned.upper.HTTPS_PROXY.new"
 printf '%s\n' http://localhost:8888 > "$APP_DIR/owned.lower.https_proxy.new"
 launchctl setenv https_proxy http://localhost:8888
-run "$APP_DIR" agent
+run "$APP_DIR" sync
 [[ $(launchctl getenv https_proxy) == http://localhost:9999 ]]
 run "$APP_DIR" status
 

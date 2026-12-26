@@ -37,7 +37,11 @@ scutil() {
         failed) return 2 ;;
         active)
             printf '%s\n' '<dictionary> {' '  HTTPEnable : 1' \
-                '  HTTPProxy : 127.0.0.1' "  HTTPPort : $proxy_port" '}' ;;
+                '  HTTPProxy : 127.0.0.1' "  HTTPPort : $proxy_port"
+            if [[ -n ${exception:-} ]]; then
+                printf '%s\n' '  ExceptionsList : <array> {' "    0 : $exception" '  }'
+            fi
+            echo '}' ;;
     esac
 }
 
@@ -91,6 +95,14 @@ expect_value no_proxy "$bypass"
 : > "$fixture/writes"
 run_sync
 [[ ! -s $fixture/writes ]] || fail_test 'redundant write'
+exception='*.internal.test'
+run_sync
+expect_value NO_PROXY "$bypass,$exception"
+expect_value no_proxy "$bypass,$exception"
+exception=''
+run_sync
+expect_value NO_PROXY "$bypass"
+expect_value no_proxy "$bypass"
 proxy_port=7898
 run_sync
 expect_enabled
