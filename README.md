@@ -67,9 +67,13 @@ macOS（当前用户的桌面会话）
 
 | 双击入口 | 作用 |
 | --- | --- |
-| [Install.command](Install.command) | 安装或更新当前用户的登录启动项，立即同步一次，此后约每 30 秒检查一次 |
-| [Status.command](Status.command) | 检查启动项、系统代理、本机监听端口和登录会话环境变量，不访问外网 |
+| [Install.command](Install.command) | 安装或更新当前用户的登录启动项，立即同步并每 30 秒检查一次。有编译工具时还会监听系统代理变化 |
+| [Status.command](Status.command) | 检查启动项、系统代理、本机端口、登录环境和最近的云端连接记录，不访问外网 |
 | [Uninstall.command](Uninstall.command) | 停止同步，移除工具文件，清理本工具设置且仍未被外部更改的变量 |
+
+**Mac 上怎样确认修复生效？** 「代理环境已就绪」说明新启动的应用能取得代理变量。重开客户端后，再运行 `Status.command`，核对云端记录的 UTC 时间是否晚于重开时间。只有 `next=connected` 且 `initialized=true` 才计入成功次数。请再打开原对话确认内容能加载。旧进程留下的错误不会自动清零。
+
+状态检查只在本机查看最近 12 份桌面日志，每份最多读取末尾 1 MiB，仅展示状态、时间和次数。没有可识别记录时，以客户端实际表现为准。后台同步不读取日志。
 
 ## 检查连接
 
@@ -95,8 +99,9 @@ Windows 双击 `Status-Windows.cmd`，Mac 双击 `Status.command`，根据输出
 
 - 使用 macOS 自带的 Bash、awk、`scutil`、`nc` 和 `launchctl`。读取系统代理顶层的 HTTP/HTTPS 配置。仅接受 `127.0.0.1`、`localhost` 和 `::1` 上的免认证 HTTP 代理。仅启用一项时，两种流量共用这个端口。即使目标是 HTTPS，本机 HTTP CONNECT 代理的地址也使用 `http://`。
 - 暂不支持 PAC、自动发现、仅 SOCKS、远端代理、需要账号密码的代理及仅通过虚拟网卡转发的配置。检测到不支持的配置、系统关闭代理或端口不可连接时，暂停同步并撤回自有变量。系统配置临时读取失败时保留上次结果。
-- 用户级 [LaunchAgent](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html) 登录后运行，每次检查完成即退出。进程列表中可能看不到常驻进程。应用启动时取得环境变量，切换端口、启停代理或卸载后，**已经运行的应用需要重开**。若应用随登录启动，可能早于第一次同步。
-- 管理 `HTTP_PROXY`、`HTTPS_PROXY`、对应的小写变量及 `NODE_USE_ENV_PROXY=1`。已有非空值会保留，遇到冲突暂停同步。未配置 `NO_PROXY` 和 `no_proxy` 时，为两者设置 `localhost,127.0.0.1,::1,[::1],.local`。已有任一绕过列表时沿用原值。**不会自动转换 macOS 系统代理的全部例外规则**，依赖公司内网或自定义绕过规则的用户应先核对。
+- 用户级 [LaunchAgent](https://developer.apple.com/library/archive/documentation/MacOSX/Conceptual/BPSystemStartup/Chapters/CreatingLaunchdJobs.html) 登录后运行。如果已安装 Xcode 或命令行工具，安装程序会在本机编译 [监听器](lib/watch-proxy.c)，通过 SystemConfiguration 接收代理变化通知。没有编译器或监听不可用时，保留每 30 秒一次的定期检查。应用启动时取得环境变量，切换端口、启停代理或卸载后，**已经运行的应用需要重开**。若应用随登录启动，可能早于第一次同步。
+- 管理 `HTTP_PROXY`、`HTTPS_PROXY`、对应的小写变量及 `NODE_USE_ENV_PROXY=1`。已有非空值会保留，遇到冲突暂停同步。已有 `NO_PROXY` 或 `no_proxy` 时沿用原值。两者都没有时，在本机回环地址和 `.local` 基础上同步系统全局例外中的主机名、`*.example.com` 形式的域名、IPv4 地址和 IPv4 网段。网段同时写入 CIDR 和起止地址范围，方便不同客户端识别。
+- `<local>`、一般 IPv6 网段、任意位置的通配符及按接口设置的例外无法完整转换。全局例外含单独的 `*` 时会暂停同步。不同程序对例外规则的解释可能有差异，使用内网时请先确认。
 - 工具不改系统网络设置、应用包、证书、`.zshrc` 或 `.zshenv`，不读取聊天记录和登录令牌。常规同步只探测本机端口。磁盘记录限于本工具写入的变量及安装文件。
 
 ## 在 Mac 上卸载
@@ -121,6 +126,6 @@ Get-ChildItem .\tests\Windows*.ps1 | ForEach-Object { & $_.FullName }
 
 Mac 版开发测试在仓库根目录运行 `bash tests/run.sh`。需要 Bash 和支持环境代理的 Node.js（建议 24.5+）。macOS 使用系统 `plutil`，其他平台的模拟测试使用 Python 3 验证 plist。测试在临时用户目录中模拟系统代理、端口和 launchd，另有独立 Node.js 进程对本地测试代理发起真实的 CONNECT 请求。测试不连接真实账号。
 
-此方案参考了 [OpenAI Codex #49829 中的 macOS 反馈](https://github.com/openai/codex/issues/49829#issuecomment-7526289485)、[Linux 对照测试](https://github.com/openai/codex/issues/49829#issuecomment-8063326166) 和 [Node.js 内置代理文档](https://nodejs.org/api/http.html#built-in-proxy-support)。这些反馈针对特定版本的云端 WebSocket。初版在 Windows 的 Git Bash 中完成模拟测试，仍待真实 Mac 和登录会话验证。
+此方案参考了 [OpenAI Codex #49829 中的 macOS 反馈](https://github.com/openai/codex/issues/49829#issuecomment-7526289485)、[Linux 对照测试](https://github.com/openai/codex/issues/49829#issuecomment-8063326166) 和 [Node.js 内置代理文档](https://nodejs.org/api/http.html#built-in-proxy-support)。这些反馈针对特定版本的云端 WebSocket。在 Mac 上，测试脚本还会检查日志解析、原生监听器启动和本地代理分流。它们无法替代真实账号的登录验证。
 
 相关社区项目包括采用单独启动器的 [dot-codex-connection-fix](https://github.com/harcuelee/dot-codex-connection-fix) 和同步终端与 GUI 代理的 [mac-proxy-porter](https://github.com/Lego1997/mac-proxy-porter)。
