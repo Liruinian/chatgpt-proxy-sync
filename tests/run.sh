@@ -2,10 +2,11 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 for script in *.sh *.command lib/*.sh tests/*.sh; do
-    bash -n "$script"
+    "$BASH" -n "$script"
 done
-bash tests/parser.sh
-bash tests/sync.sh
-bash tests/lifecycle.sh
-bash tests/watch.sh
+"$BASH" tests/parser.sh
+"$BASH" tests/connection.sh
+"$BASH" tests/sync.sh
+"$BASH" tests/lifecycle.sh
+"$BASH" tests/watch.sh
 node tests/node-proxy.cjs

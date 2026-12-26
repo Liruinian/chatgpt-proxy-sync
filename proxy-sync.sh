@@ -111,7 +111,7 @@ install_agent() {
     render_plist > "$APP_DIR/.lock/agent.plist"
     plutil -lint "$APP_DIR/.lock/agent.plist" >/dev/null || fail '启动项格式检查失败。'
     mkdir -p "$APP_DIR/lib"
-    for file in proxy-sync.sh lib/environment.sh lib/proxy.awk lib/watch-proxy.c; do
+    for file in proxy-sync.sh lib/environment.sh lib/proxy.awk lib/connection.awk lib/watch-proxy.c; do
         cp "$ROOT/$file" "$APP_DIR/$file.new"
         mv -f "$APP_DIR/$file.new" "$APP_DIR/$file"
     done
@@ -147,9 +147,42 @@ uninstall_agent() {
     clear_owned || fail '部分设置清理失败，请再次运行卸载。'
     rm -f "$PLIST" "$APP_DIR/proxy-sync.sh" "$APP_DIR/lib/environment.sh" "$APP_DIR/lib/proxy.awk"
     rm -f "$APP_DIR/proxy-sync.sh.new" "$APP_DIR/lib/environment.sh.new" "$APP_DIR/lib/proxy.awk.new"
+    rm -f "$APP_DIR/lib/connection.awk" "$APP_DIR/lib/connection.awk.new"
     rm -f "$WATCHER" "$WATCHER.c" "$WATCHER.c.new"
     rm -f "$APP_DIR/.managed"
     echo '已卸载。已打开的应用可能保留旧环境，请用 ⌘Q 退出后重开。'
+}
+
+# Limit inspection to a small tail of recent desktop logs. Work from relative
+# paths with the app's filename shape, even if HOME has spaces or punctuation.
+recent_events() (
+    local file stamp
+    export LC_ALL=C
+    cd "$HOME/Library/Logs/com.openai.codex" 2>/dev/null || return 0
+    find . -type f -name 'codex-desktop-*.log' -exec stat -f '%m %N' {} + 2>/dev/null |
+        sort -nr | sed -n '1,12p' |
+        while read -r stamp file; do
+            [[ "$file" =~ ^[.]/20[0-9][0-9]/[0-9][0-9]/[0-9][0-9]/codex-desktop-[a-zA-Z0-9_-]+[.]log$ ]] || continue
+            [[ -f "$file" && ! -L "$file" ]] || continue
+            tail -c 1048576 "$file" 2>/dev/null || :
+            printf '\n'
+        done
+)
+
+show_connection() {
+    local summary state stamp successes errors
+    if ! summary=$(recent_events | LC_ALL=C awk -f "$ROOT/lib/connection.awk"); then
+        echo '无法读取云端连接记录，请在客户端确认。'
+        return 0
+    fi
+    read -r state stamp successes errors <<< "$summary"
+    if [[ "$stamp" == - ]]; then
+        echo '暂无可识别的云端连接记录。'
+    else
+        printf '最近的云端连接记录（UTC） %s  %s，日志样本中已初始化 %s 次、出错 %s 次。\n' \
+            "$stamp" "$state" "$successes" "$errors"
+    fi
+    echo '历史记录可能来自旧进程。重开客户端后，请核对时间、connected 状态和原对话能否加载。'
 }
 
 show_status() {
@@ -221,7 +254,11 @@ main() {
             lock_changes
             sync_proxy ;;
         uninstall) uninstall_agent ;;
-        status) show_status ;;
+        status)
+            local result=0
+            show_status || result=$?
+            show_connection
+            return "$result" ;;
         probe) probe_https ;;
     esac
 }
