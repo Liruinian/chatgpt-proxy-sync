@@ -7,4 +7,5 @@ done
 bash tests/parser.sh
 bash tests/sync.sh
 bash tests/lifecycle.sh
+bash tests/watch.sh
 node tests/node-proxy.cjs

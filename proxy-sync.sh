@@ -4,6 +4,7 @@
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P) || exit 1
 APP_DIR="$HOME/Library/Application Support/ChatGPTProxySync"
 LABEL=io.github.liruinian.chatgpt-proxy-sync
+WATCHER="$APP_DIR/lib/watch-proxy"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 DOMAIN="gui/$UID"
 SERVICE="$DOMAIN/$LABEL"
@@ -20,7 +21,7 @@ lock_changes() {
         if [[ ! -s "$lock/pid" ]]; then sleep 1; fi
         if [[ -f "$lock/pid" ]] && read -r pid < "$lock/pid" &&
            [[ "$pid" =~ ^[0-9]+$ ]] && ! kill -0 "$pid" 2>/dev/null; then
-            rm -f "$lock/pid" "$lock/agent.plist"
+            rm -f "$lock/pid" "$lock/agent.plist" "$lock/watch-proxy"
             if ! rmdir "$lock" || ! mkdir "$lock"; then fail '无法获取同步锁，请稍后重试。'; fi
         elif [[ ! -s "$lock/pid" ]]; then
             rm -f "$lock/pid"
@@ -38,7 +39,7 @@ lock_changes() {
 }
 
 release_lock() {
-    rm -f "$APP_DIR/.lock/pid" "$APP_DIR/.lock/agent.plist"
+    rm -f "$APP_DIR/.lock/pid" "$APP_DIR/.lock/agent.plist" "$APP_DIR/.lock/watch-proxy"
     rmdir "$APP_DIR/.lock" 2>/dev/null || :
     if [[ "$action" == uninstall ]]; then
         rmdir "$APP_DIR/lib" "$APP_DIR" 2>/dev/null || :
@@ -89,6 +90,14 @@ is_managed() {
     [[ -f "$APP_DIR/.managed" && ! -L "$APP_DIR/.managed" && "$(<"$APP_DIR/.managed")" == "$LABEL" ]]
 }
 
+# Use an optional native listener without prompting for developer tools.
+# StartInterval remains in the original plist for machines without a compiler.
+build_watcher() {
+    [[ -x /usr/bin/xcode-select && -d "$(/usr/bin/xcode-select -p 2>/dev/null)" ]] || return 1
+    /usr/bin/clang -Os -framework CoreFoundation -framework SystemConfiguration \
+        "$APP_DIR/lib/watch-proxy.c" -o "$APP_DIR/.lock/watch-proxy"
+}
+
 install_agent() {
     local file
     echo '将为当前用户安装登录启动项。其他新启动的应用也可能使用这些代理变量。'
@@ -102,14 +111,24 @@ install_agent() {
     render_plist > "$APP_DIR/.lock/agent.plist"
     plutil -lint "$APP_DIR/.lock/agent.plist" >/dev/null || fail '启动项格式检查失败。'
     mkdir -p "$APP_DIR/lib"
-    for file in proxy-sync.sh lib/environment.sh lib/proxy.awk; do
+    for file in proxy-sync.sh lib/environment.sh lib/proxy.awk lib/watch-proxy.c; do
         cp "$ROOT/$file" "$APP_DIR/$file.new"
         mv -f "$APP_DIR/$file.new" "$APP_DIR/$file"
     done
+    if build_watcher; then
+        mv -f "$APP_DIR/.lock/watch-proxy" "$WATCHER"
+        echo '已启用 macOS 代理变化监听。'
+    else
+        rm -f "$WATCHER"
+        echo '没有可用的原生监听器，采用定期检查。'
+    fi
     if [[ ! -e "$PLIST" ]]; then
         mv "$APP_DIR/.lock/agent.plist" "$PLIST"
     fi
-    if ! is_loaded; then
+    if is_loaded; then
+        # Reload an old listener only while holding the writer lock.
+        launchctl kickstart -k "$SERVICE" || fail '无法重新载入代理同步服务。'
+    else
         if ! launchctl bootstrap "$DOMAIN" "$PLIST" || ! is_loaded; then
             fail '启动项未能加载。请检查「系统设置 → 通用 → 登录项与扩展」后重试，或双击 Uninstall.command 清理。'
         fi
@@ -128,6 +147,7 @@ uninstall_agent() {
     clear_owned || fail '部分设置清理失败，请再次运行卸载。'
     rm -f "$PLIST" "$APP_DIR/proxy-sync.sh" "$APP_DIR/lib/environment.sh" "$APP_DIR/lib/proxy.awk"
     rm -f "$APP_DIR/proxy-sync.sh.new" "$APP_DIR/lib/environment.sh.new" "$APP_DIR/lib/proxy.awk.new"
+    rm -f "$WATCHER" "$WATCHER.c" "$WATCHER.c.new"
     rm -f "$APP_DIR/.managed"
     echo '已卸载。已打开的应用可能保留旧环境，请用 ⌘Q 退出后重开。'
 }
@@ -136,6 +156,11 @@ show_status() {
     local i key failed=0
     if is_loaded; then
         echo '登录启动项已加载。'
+        if [[ -x "$WATCHER" ]]; then
+            echo '已安装 macOS 代理变化监听器，另有 30 秒定期检查。'
+        else
+            echo '每 30 秒检查一次系统代理。'
+        fi
     else
         echo '登录启动项未加载。需要自动同步时，请双击 Install.command。'
         failed=1
@@ -179,7 +204,7 @@ probe_https() {
 main() {
     action=${1:-help}
     case "$action" in
-        install|agent|status|uninstall|probe) ;;
+        install|agent|sync|status|uninstall|probe) ;;
         *) echo '用法  /bin/bash proxy-sync.sh {install|status|probe|uninstall}'; return 2 ;;
     esac
     [[ "$(uname -s)" == Darwin ]] || fail '本工具仅适用于 macOS。'
@@ -187,8 +212,12 @@ main() {
     launchctl print "$DOMAIN" >/dev/null 2>&1 || fail '请在 Mac 当前用户的桌面会话中运行。'
     case "$action" in
         install) install_agent ;;
-        agent)
+        agent|sync)
             is_managed && [[ -f "$PLIST" ]] || return 0
+            if [[ "$action" == agent && -x "$WATCHER" ]]; then
+                exec "$WATCHER" "$APP_DIR/proxy-sync.sh"
+            fi
+            action=agent
             lock_changes
             sync_proxy ;;
         uninstall) uninstall_agent ;;
